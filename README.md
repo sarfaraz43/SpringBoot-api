@@ -1,156 +1,97 @@
 # Employee Management REST API
 
-A Java backend portfolio project demonstrating a clean Spring Boot REST API with MySQL persistence.
+A Java 21 / Spring Boot portfolio backend with CRUD APIs, validation, pagination, JWT authentication, role-based authorization, Swagger documentation, Docker packaging, and CI.
 
-## Technology stack
-
-- Java 21
-- Spring Boot 4.2.1
-- Spring MVC
-- Spring Data JPA and Hibernate
-- MySQL
-- Bean Validation
-- Maven
-- JUnit 5 and Mockito
+## Technology
+- Java 21, Spring Boot 4.2.1, Maven
+- Spring MVC, Spring Security, JWT (JJWT)
+- Spring Data JPA, Hibernate, MySQL 8
+- Bean Validation, OpenAPI / Swagger UI
+- JUnit 5, Mockito, Docker, GitHub Actions
 
 ## Features
+- Employee CRUD endpoints with validation and duplicate-email protection
+- Pagination, sorting, and department filtering
+- Centralized JSON error responses
+- JWT registration and login with BCrypt password hashing
+- Stateless authentication with USER and ADMIN roles
+- Employee endpoints require JWT; /api/v1/admin/** requires ADMIN
+- Swagger UI supports Bearer token authorization
+- Docker Compose starts the API and MySQL
+- GitHub Actions runs Maven clean verify
 
-- Create, read, update, and delete employees
-- Unique email validation
-- Request validation for required fields, email format, and non-negative salary
-- Pagination and sorting
-- Filter employees by department
-- Centralized exception handling with consistent JSON error responses
-- Service/repository separation
+## Local setup
+Requirements: JDK 21, Maven 3.9+, MySQL 8. Create database: `CREATE DATABASE employee_management;`
 
-## Project structure
-
-```text
-src/main/java/com/sarfaraz/springbootapi
-├── SpringBootApiApplication.java
-├── common
-│   └── ApiError.java
-└── employee
-    ├── Employee.java
-    ├── EmployeeController.java
-    ├── EmployeeRepository.java
-    ├── EmployeeRequest.java
-    ├── EmployeeResponse.java
-    ├── EmployeeService.java
-    └── EmployeeServiceImpl.java
-└── exception
-    ├── DuplicateEmployeeException.java
-    ├── EmployeeNotFoundException.java
-    └── GlobalExceptionHandler.java
-```
-
-## Prerequisites
-
-- JDK 21 or later
-- Maven 3.6.3 or later
-- MySQL 8 or later
-
-## Database setup
-
-Create the database:
-
-```sql
-CREATE DATABASE employee_management;
-```
-
-Set the database environment variables before running the application.
-
-**Windows PowerShell:**
-
+PowerShell:
 ```powershell
 $env:DB_URL="jdbc:mysql://localhost:3306/employee_management"
 $env:DB_USERNAME="root"
 $env:DB_PASSWORD="your_mysql_password"
-```
-
-**macOS/Linux:**
-
-```bash
-export DB_URL="jdbc:mysql://localhost:3306/employee_management"
-export DB_USERNAME="root"
-export DB_PASSWORD="your_mysql_password"
-```
-
-## Run the application
-
-```bash
-mvn clean test
+$env:JWT_SECRET="your-strong-base64-secret"
+mvn clean verify
 mvn spring-boot:run
 ```
 
-The API runs at `http://localhost:8080`.
+Generate a Base64 secret in PowerShell:
+```powershell
+[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+```
+Do not use the development fallback JWT secret in a deployed environment.
 
-## API endpoints
+## Docker
+```bash
+docker compose up --build
+```
+Set MYSQL_ROOT_PASSWORD and JWT_SECRET in your environment or a local .env file before deployment. MySQL data is persisted in a named volume.
 
-Base path: `/api/v1/employees`
+## Authentication
+Register with `POST /api/v1/auth/register`:
+```json
+{"fullName":"Amit Sharma","email":"amit@example.com","password":"ChangeMe123!"}
+```
+Login with `POST /api/v1/auth/login`:
+```json
+{"email":"amit@example.com","password":"ChangeMe123!"}
+```
+Send the returned token as `Authorization: Bearer <token>`. New accounts receive USER role. To grant a trusted account ADMIN access, run this SQL as a database administrator:
+```sql
+UPDATE app_users SET role = 'ADMIN' WHERE email = 'admin@example.com';
+```
 
-| Method | Endpoint | Description |
+## Employee endpoints
+Base path: `/api/v1/employees` (JWT required).
+
+| Method | Endpoint | Purpose |
 |---|---|---|
-| POST | `/api/v1/employees` | Create an employee |
-| GET | `/api/v1/employees` | Get employees with pagination |
-| GET | `/api/v1/employees/{id}` | Get employee by ID |
-| PUT | `/api/v1/employees/{id}` | Update an employee |
-| DELETE | `/api/v1/employees/{id}` | Delete an employee |
+| POST | `/api/v1/employees` | Create employee |
+| GET | `/api/v1/employees` | List employees |
+| GET | `/api/v1/employees/{id}` | Get employee |
+| PUT | `/api/v1/employees/{id}` | Update employee |
+| DELETE | `/api/v1/employees/{id}` | Delete employee |
 
-Optional query parameters for the list endpoint:
+List parameters: page (default 0), size (default 10), sort (example `fullName,asc`), and optional department.
+Admin-only example: `GET /api/v1/admin/status`.
 
-- `page`: zero-based page number (default: 0)
-- `size`: page size (default: 10)
-- `sort`: property and direction, for example `fullName,asc`
-- `department`: filter by department
+## API documentation
+- Swagger UI: http://localhost:8080/swagger-ui/index.html
+- OpenAPI JSON: http://localhost:8080/v3/api-docs
+Use Swagger Authorize and enter the JWT token.
 
-Example:
+## Configuration
+| Variable | Purpose |
+|---|---|
+| DB_URL | MySQL JDBC URL |
+| DB_USERNAME | MySQL username |
+| DB_PASSWORD | MySQL password |
+| JWT_SECRET | Base64 secret from at least 32 random bytes |
+| JWT_EXPIRATION_MS | Token lifetime; default one hour |
+| SERVER_PORT | API port; default 8080 |
+| MYSQL_ROOT_PASSWORD | Docker MySQL root password |
 
-```http
-GET /api/v1/employees?department=Engineering&page=0&size=10&sort=fullName,asc
-```
-
-## Example request
-
-```http
-POST /api/v1/employees
-Content-Type: application/json
-```
-
-```json
-{
-  "fullName": "Amit Sharma",
-  "email": "amit@example.com",
-  "department": "Engineering",
-  "salary": 65000.00
-}
-```
-
-## Example update request
-
-```http
-PUT /api/v1/employees/1
-Content-Type: application/json
-```
-
-```json
-{
-  "fullName": "Amit Sharma",
-  "email": "amit.sharma@example.com",
-  "department": "Platform",
-  "salary": 72000.00
-}
-```
-
-## Notes
-
-- Hibernate is configured with `ddl-auto=update` for local development. Use reviewed database migrations for production.
-- This starter does not yet include authentication or authorization. Do not expose it publicly as a production service until security is added.
-- Do not commit real credentials. Configure database values through environment variables.
-
-## Roadmap
-
-- Add Spring Security and JWT authentication
-- Add OpenAPI/Swagger documentation
-- Add integration tests with a test database
-- Add Docker-based application packaging and CI
+## Production hardening
+- Replace Hibernate ddl-auto=update with Flyway or Liquibase migrations.
+- Use a secrets manager and a strong unique JWT secret.
+- Configure HTTPS, CORS allow-lists, rate limiting, monitoring, and backups.
+- Add token revocation or refresh-token support if immediate logout or long sessions are required.
+- Review operational logging and error handling before public deployment.
