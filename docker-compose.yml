@@ -5,16 +5,30 @@ services:
     restart: unless-stopped
     environment:
       MYSQL_DATABASE: employee_management
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-local-dev-password}
     ports:
       - "3306:3306"
     volumes:
       - employee_management_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -p$${MYSQL_ROOT_PASSWORD} --silent"]
       interval: 10s
       timeout: 5s
       retries: 10
-
+  app:
+    build: .
+    container_name: employee-management-api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8080
+      DB_URL: jdbc:mysql://mysql:3306/employee_management
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-local-dev-password}
+      JWT_SECRET: ${JWT_SECRET:-U3ByaW5nQm9vdEFwaURldi1vbmx5LXNlY3JldC1rZXktMzI=}
+    ports:
+      - "8080:8080"
 volumes:
   employee_management_data:
